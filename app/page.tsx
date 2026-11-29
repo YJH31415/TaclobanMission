@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Menu, X, Plane, ArrowRight, ChevronLeft, ChevronRight, MapPin, CalendarDays, Check, Plus, Trash2, Music2, Image, Languages, ShieldCheck, Sun, Play, Pause, SkipBack, SkipForward, ListMusic, HelpCircle, Backpack, Info, Home, LogOut } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
+import SunCalc from "suncalc";
 
 type Page = "home"|"details"|"about"|"apply"|"schedule"|"packing"|"language"|"faq"|"gallery"|"music"|"flight"|"admin";
 type Row = {id:number; title:string; body:string};
@@ -28,16 +29,18 @@ export default function Main(){
  const [appName,setAppName]=useState(""),[appPhone,setAppPhone]=useState(""),[applications,setApplications]=useState<string[]>([]);
  const [tracks,setTracks]=useState<Row[]>([]),[track,setTrack]=useState(0),[playing,setPlaying]=useState(false);
  const [galleryAccess,setGalleryAccess]=useState("public");
+ const [sun,setSun]=useState({x:"72%",y:"12%",warm:0.5});
  const dday=Math.ceil((new Date(departure+"T00:00:00").getTime()-new Date().setHours(0,0,0,0))/86400000);
  const t:any=palettes[theme];
  useEffect(()=>{try{const s=localStorage.getItem("tm-state");if(s){const v=JSON.parse(s);setTheme(v.theme||"tropical");setTitle(v.title||"TACLOBAN MISSION");setSlogan(v.slogan||"사랑을 전하고, 함께 희망을 세우다.");setDeparture(v.departure||"2027-07-20");setHero(v.hero||"");setDetails(v.details||startRows);setPacking(v.packing||startPack);setFaqs(v.faqs||startFaq);setSchedule(v.schedule||schedule);}}catch{}},[]);
+ useEffect(()=>{const update=()=>{const now=new Date();const pos=SunCalc.getPosition(now,11.244,125.003);const times=SunCalc.getTimes(now,11.244,125.003);const daylight=now>=times.sunrise&&now<=times.sunset;const warm=Math.max(0,Math.min(1,1-Math.abs(pos.altitude-0.25)/0.8));setSun({x:(50+Math.cos(pos.azimuth)*32)+"%",y:(24-Math.sin(pos.altitude)*16)+"%",warm:daylight?warm:0.08});};update();const timer=window.setInterval(update,60000);return()=>window.clearInterval(timer);},[]);
  const notify=(s:string)=>{setNotice(s);setTimeout(()=>setNotice(""),3000)};
  const save=()=>{localStorage.setItem("tm-state",JSON.stringify({theme,title,slogan,departure,hero,details,packing,faqs,schedule}));notify("저장했습니다. 현재는 브라우저 데모 저장 방식입니다.");};
  const go=(p:Page)=>{setPage(p);setMenu(false);if(p==="admin"){setAdmin(false);setPw("");}};
  const upload=(file:File|null,cb:(s:string)=>void)=>{if(!file)return;const r=new FileReader();r.onload=()=>cb(String(r.result));r.readAsDataURL(file);};
  const shiftDay=(n:number)=>{const d=new Date(day+"T12:00:00");d.setDate(d.getDate()+n);const s=d.toISOString().slice(0,10);if(s<missionStart)notify("더 과거로 갈 수 없습니다.");else if(s>missionEnd)notify("더 미래로 갈 수 없습니다.");else setDay(s);};
  const heading:Record<string,string>={details:"선교 자세히 보기",about:"About 타클로반",apply:"선교 신청 안내",schedule:"선교 일정",packing:"선교 준비물",language:"언어 배우기",faq:"자주 묻는 질문",gallery:"선교 갤러리",music:"CCM 플레이리스트",flight:"비행 정보",admin:"관리자 페이지"};
- return <main className="app" style={{"--main":t.main,"--sub":t.sub,"--accent":t.accent,"--bg":t.bg} as React.CSSProperties}>
+ return <main className="app" style={{"--main":t.main,"--sub":t.sub,"--accent":t.accent,"--bg":t.bg,"--sun-x":sun.x,"--sun-y":sun.y,"--sun-warm":sun.warm} as React.CSSProperties}>
   <header className="top"><button className="round" onClick={()=>setMenu(true)} aria-label="메뉴"><Menu/></button><button className="flightLink" onClick={()=>go("flight")}><Plane size={16}/> 비행 정보</button><b className="brand">TACLOBAN <i>MISSION</i></b><button className="round themeBtn" onClick={()=>setTheme(theme==="tropical"?"ocean":theme==="ocean"?"youth":theme==="youth"?"pastel":"tropical")}><Sun size={17}/></button></header>
   <AnimatePresence>{menu&&<><motion.button className="scrim" onClick={()=>setMenu(false)} initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}}/><motion.aside className="side glass" initial={{x:"-105%"}} animate={{x:0}} exit={{x:"-105%"}} transition={{type:"spring",stiffness:270,damping:28}}><div className="sideHead"><div><small>WELCOME TO</small><h2>TACLOBAN<br/><i>MISSION</i></h2></div><button className="round" onClick={()=>setMenu(false)}><X/></button></div><p className="muted">함께 준비하고, 함께 떠나는 선교</p>{nav.map(n=>{const I=n.icon;return <button className={"navItem "+(page===n.id?"chosen":"")} key={n.id} onClick={()=>go(n.id)}><I size={18}/><span>{n.label}</span><ArrowRight size={15}/></button>})}<small className="sideFoot">LEYTE ISLAND · PHILIPPINES</small></motion.aside></>}</AnimatePresence>
   <AnimatePresence mode="wait">
